@@ -3,7 +3,29 @@
 
 ## [Unreleased]
 
-[Full changelog](https://github.com/Moffran/calibrated_explanations/compare/v1.1.2...main)
+[Full changelog](https://github.com/Moffran/calibrated_explanations/compare/v1.1.3...main)
+
+## [v1.1.3](https://github.com/Moffran/calibrated_explanations/releases/tag/v1.1.3) - 2026-12-12
+
+[Full changelog](https://github.com/Moffran/calibrated_explanations/compare/v1.1.2...v1.1.3)
+
+### Fixed
+
+- **Thresholded regression inverted the probability of near-certain events
+  (#277):** **Who is affected:** users of `threshold=` with regression, for both
+  predictions and explanations, when the event (`y <= t`, or `low < y <= high`)
+  held for every calibration target used by the Venn-Abers calibrator. The
+  returned probability was then close to 0 instead of close to 1. The event
+  labels are now kept as they are instead of being re-encoded from the labels
+  present. Results for other thresholds and for classification are unchanged.
+
+- **Multiclass calibration without every learner class gave wrong
+  probabilities (#281):** **Who is affected:** users who calibrated a
+  classifier with three or more classes on targets that lacked at least one of
+  them. The calibrated probabilities could end up in the wrong class column,
+  without any error. `calibrate()` now raises a `ValidationError` that names
+  the missing classes. Use a stratified split so that every class is present in
+  the calibration set. Results are unchanged when every class is present.
 
 ## [v1.1.2](https://github.com/Moffran/calibrated_explanations/releases/tag/v1.1.2) - 2026-12-04
 
