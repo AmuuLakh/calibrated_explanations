@@ -3,6 +3,7 @@
 Experiment used in the introductory paper to evaluate the stability and robustness of the explanations
 """
 
+import os
 import pickle
 import time
 import warnings
@@ -56,9 +57,10 @@ def explain_lime(lime_explainer, predictor, data):
 
 test_size = 10  # number of test samples per dataset
 is_debug = True
-num_rep = 100
+num_rep = 3
 normalizations = ["", "_dist", "_std", "_abs", "_var"]  # ['', '_var']#
-resultfile = "evaluation/regression/results_regression_test.pkl"
+resultfile = "team_project/reproduction/run_outputs/results_regression_test.pkl"
+os.makedirs(os.path.dirname(resultfile), exist_ok=True)
 
 descriptors = [
     "uncal",
@@ -83,7 +85,7 @@ try:
         8: {0: "INLAND", 1: "NEAR BAY", 2: "<1H OCEAN", 3: "NEAR OCEAN", 4: "ISLAND"}
     }
 
-    fileName = "data/reg/" + dataSet + ".csv"
+    fileName = "team_project/reproduction/data/" + dataSet + ".csv"
     df = pd.read_csv(fileName, delimiter=delimiter, dtype=np.float64)
     target = "median_house_value"
     df = df.dropna()
