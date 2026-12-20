@@ -1,0 +1,11 @@
+model,method_1,method_2,spearman_rho,spearman_p,kendall_tau,kendall_p
+RandomForest,Permutation,PDP_Range,0.881,0.0039,0.7143,0.0141
+RandomForest,Permutation,CE,0.9524,0.0003,0.8571,0.0017
+RandomForest,Permutation,SHAP,0.9524,0.0003,0.8571,0.0017
+RandomForest,Permutation,LIME,0.9524,0.0003,0.8571,0.0017
+RandomForest,PDP_Range,CE,0.8333,0.0102,0.7143,0.0141
+RandomForest,PDP_Range,SHAP,0.9286,0.0009,0.8571,0.0017
+RandomForest,PDP_Range,LIME,0.9286,0.0009,0.8571,0.0017
+RandomForest,CE,SHAP,0.9524,0.0003,0.8571,0.0017
+RandomForest,CE,LIME,0.9524,0.0003,0.8571,0.0017
+RandomForest,SHAP,LIME,1.0,0.0,1.0,0.0
