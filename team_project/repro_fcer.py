@@ -31,11 +31,11 @@ for seed in seeds:
 
     # train model
     model = RandomForestRegressor(n_estimators=100, random_state=seed, n_jobs=-1)
-    model.fit(X_train, y_train)
+    model.fit(X_train.to_numpy(), y_train)
 
     # fit explainer and time factual explanations
     t0 = time.time()
-    explainer = CalibratedExplainer(model, X_cal, y_cal, mode="regression")
+    explainer = CalibratedExplainer(model, X_cal.to_numpy(), y_cal, mode="regression")
     explanations = explainer.explain_factual(X_sample)
     runtime = time.time() - t0
 
