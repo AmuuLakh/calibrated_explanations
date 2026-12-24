@@ -1,0 +1,4 @@
+model,method,n_instances,deletion_auc,insertion_auc,random_deletion_auc,random_insertion_auc,stability_var,stability_rel_std,runtime_sec_per_instance_team,runtime_sec_per_instance_rerun
+RandomForest,CE,50,0.8826,0.6136,0.6844,0.3217,3.030789764394294e-23,0.0,0.0112,0.0064
+RandomForest,SHAP,50,0.8851,0.6759,0.6844,0.3217,1.819797347616661e-25,0.0,0.0206,0.0114
+RandomForest,LIME,50,0.8737,0.6055,0.6844,0.3217,78725.29379403371,0.0119,0.0922,0.0618

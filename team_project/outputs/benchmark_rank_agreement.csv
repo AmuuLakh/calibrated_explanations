@@ -1,0 +1,4 @@
+model,method_a,method_b,mean_spearman,same_top_feature_rate
+RandomForest,CE,SHAP,0.7671,0.86
+RandomForest,CE,LIME,0.6695,1.0
+RandomForest,SHAP,LIME,0.7995,0.86
