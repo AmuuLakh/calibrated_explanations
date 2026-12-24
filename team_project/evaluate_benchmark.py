@@ -8,9 +8,14 @@ Reads the local explanations saved by the team in team_project/outputs/
   1. Faithfulness  - deletion and insertion curves: features are removed (or
                      added back) in the order of importance given by each
                      method; a faithful explanation moves the prediction fast.
-                     A random feature order is the reference to beat.
+                     Changes are summed over instances before normalizing, so
+                     instances whose prediction is close to the baseline one
+                     cannot blow up the average. A random feature order is the
+                     reference to beat.
   2. Stability     - the paper's metric: each explainer is re-run with
-                     N_SEEDS seeds on the same model and instances; for each
+                     N_SEEDS seeds on the same model and instances, with the
+                     same settings as the team's scripts (CE seed, LIME
+                     random_state, SHAP background sample and seed); for each
                      instance, variance of the weight of the top-ranked
                      feature, averaged over instances.
   3. Rank agreement - per instance, Spearman correlation between the |weights|
@@ -28,6 +33,7 @@ Run from the repository root:
 import gc
 import os
 import time
+import warnings
 from collections import Counter
 
 import joblib
@@ -50,6 +56,15 @@ N_SEEDS = 5           # re-runs per explainer for the stability metric
 N_RANDOM_ORDERS = 20  # random feature orders used as the faithfulness reference
 EPS = 1e-9
 
+# CE passes arrays without column names to the model: harmless, but noisy.
+# crepes (loaded by CE) sets UserWarnings to "always" when it is first
+# imported, so it is imported here first and the filter is added after it.
+import crepes  # noqa: E402,F401
+import crepes.extras  # noqa: E402,F401
+
+warnings.filterwarnings("ignore", message="X does not have valid feature names")
+warnings.filterwarnings("ignore", message="`sklearn.utils.parallel.delayed` should be used")
+
 # ---------------------------------------------------------------------
 # Models of the benchmark.
 # A model is loaded from team_project/outputs/<prefix>_model.joblib when that
@@ -64,29 +79,32 @@ MODELS = [
         "name": "RandomForest",
         "build": lambda: RandomForestRegressor(n_estimators=200, random_state=42, n_jobs=-1),
         "tree": True,  # SHAP TreeExplainer, as in model1_tree_xai.py
+        "float_X": False,  # model1_tree_xai.py uses the CSV dtypes as they are
     },
     {
         "prefix": "model2",
         "name": "NeuralNetwork",
-        "build": None,  # e.g. lambda: make_pipeline(StandardScaler(), MLPRegressor(..., random_state=42))
-        "tree": False,  # SHAP KernelExplainer
+        "build": None,  # loaded from outputs/model2_model.joblib (saved by model2_mlp_xai.py)
+        "tree": False,  # SHAP PermutationExplainer, as in model2_mlp_xai.py
+        "float_X": True,  # model2_mlp_xai.py converts X to float
     },
 ]
 
 # ---------------------------------------------------------------------
 # Shared data splits (same for everyone, from prep_dataset.py)
 # ---------------------------------------------------------------------
-X_train = pd.read_csv(f"{DATA}/X_train.csv")
+X_train_raw = pd.read_csv(f"{DATA}/X_train.csv")
 y_train = pd.read_csv(f"{DATA}/y_train.csv").squeeze()
-X_cal = pd.read_csv(f"{DATA}/X_cal.csv")
+X_cal_raw = pd.read_csv(f"{DATA}/X_cal.csv")
 y_cal = pd.read_csv(f"{DATA}/y_cal.csv").squeeze()
 X_test = pd.read_csv(f"{DATA}/X_test.csv")
+X_train, X_cal = X_train_raw, X_cal_raw  # switched to float per model below
 feature_names = list(X_train.columns)
 n_features = len(feature_names)
 
 # Baseline used to "remove" a feature: the training median. With one-hot
 # columns the median stays a valid value (0 or 1), unlike the mean.
-baseline = X_train.median().to_numpy(dtype=float)
+baseline = X_train_raw.median().to_numpy(dtype=float)
 
 
 # ---------------------------------------------------------------------
@@ -117,12 +135,13 @@ def predict(model, rows):
     return model.predict(pd.DataFrame(rows, columns=feature_names))
 
 
-def curves_for_order(model, x, order):
-    """Deletion and insertion curves (length n_features + 1) for one instance.
-    Deletion: share of the full change |f(x) - f(baseline)| reached after
-    replacing the k most important features by the baseline (higher = better).
-    Insertion: how close the prediction is to f(x) after putting back the k
-    most important features into the baseline (higher = better)."""
+def changes_for_order(model, x, order):
+    """For one instance and one feature order, returns three things:
+    del_change[k] = |f(x) - f(x with its k most important features replaced
+                    by the baseline)|,
+    ins_gap[k]    = |f(x) - f(baseline with the k most important features of
+                    x put back)|,
+    full          = |f(x) - f(baseline)|."""
     deleted, inserted = [x.copy()], [baseline.copy()]
     for k in range(1, n_features + 1):
         d = x.copy()
@@ -134,24 +153,27 @@ def curves_for_order(model, x, order):
     preds = predict(model, np.vstack(deleted + inserted))
     p_del, p_ins = preds[: n_features + 1], preds[n_features + 1:]
     fx, fb = p_del[0], p_ins[0]
-    scale = abs(fx - fb)
-    if scale < EPS:
-        return None, None
-    deletion = np.abs(fx - p_del) / scale
-    insertion = 1 - np.abs(fx - p_ins) / scale
-    return deletion, insertion
+    return np.abs(fx - p_del), np.abs(fx - p_ins), abs(fx - fb)
 
 
 def faithfulness(model, X_sample, weights):
-    """Mean deletion / insertion curves over instances (importance = |weight|)."""
-    dels, inss = [], []
+    """Deletion / insertion curves over all instances (importance = |weight|).
+    Deletion[k]  = sum of del_change[k] / sum of full   (higher = better)
+    Insertion[k] = 1 - sum of ins_gap[k] / sum of full  (higher = better)
+    Summing before dividing keeps instances with a tiny |f(x) - f(baseline)|
+    from dominating (dividing instance by instance made the curves explode
+    for the neural network)."""
+    del_sum = np.zeros(n_features + 1)
+    ins_sum = np.zeros(n_features + 1)
+    full_sum = 0.0
     for x, w in zip(X_sample, weights):
         order = np.argsort(-np.abs(w))
-        d, i = curves_for_order(model, x, order)
-        if d is not None:
-            dels.append(d)
-            inss.append(i)
-    return np.mean(dels, axis=0), np.mean(inss, axis=0)
+        d, i, full = changes_for_order(model, x, order)
+        del_sum += d
+        ins_sum += i
+        full_sum += full
+    full_sum = max(full_sum, EPS)
+    return del_sum / full_sum, 1 - ins_sum / full_sum
 
 
 def random_faithfulness(model, X_sample, rng):
@@ -192,10 +214,10 @@ def explain(method, model, cfg, X_sample, seed):
         if cfg["tree"]:
             w = shap.TreeExplainer(model).shap_values(pd.DataFrame(X_sample, columns=feature_names))
         else:
-            background = shap.sample(X_train, 100, random_state=seed)
-            w = shap.KernelExplainer(lambda a: predict(model, a), background, seed=seed).shap_values(
-                X_sample, silent=True
-            )
+            # same setup as model2_mlp_xai.py (100 background rows, seeded)
+            background = shap.utils.sample(X_train, 100, random_state=seed)
+            explainer = shap.PermutationExplainer(model.predict, background, seed=seed)
+            w = explainer(pd.DataFrame(X_sample, columns=feature_names)).values
         w = np.asarray(w)
     else:  # LIME
         lime = LimeTabularExplainer(
@@ -223,6 +245,10 @@ for cfg in MODELS:
     if weights is None:
         print(f"  skipped: {prefix}_*_weights.csv not found yet")
         continue
+    # same dtypes as the teammate's script (the explainers read X_train / X_cal)
+    X_train = X_train_raw.astype(float) if cfg["float_X"] else X_train_raw
+    X_cal = X_cal_raw.astype(float) if cfg["float_X"] else X_cal_raw
+
     model = get_model(cfg)
     if model is None:
         print("  skipped: no saved model and no build function in MODELS")
@@ -256,6 +282,11 @@ for cfg in MODELS:
             runs.append(w)
             secs.append(s / n)
         runs = np.array(runs)
+        # Sanity check: with seed 42 (the team's seed) the re-run must give
+        # back the team's saved explanations
+        w42, _ = explain(m, model, cfg, X_sample, 42)
+        gap = np.max(np.abs(w42 - weights[m])) / (np.max(np.abs(weights[m])) + EPS)
+        print(f"  check {m}: seed-42 re-run vs saved weights, max relative gap {gap:.1e}")
         stab = top_feature_variance(runs)
         top_abs = np.mean([np.max(np.abs(r)) for r in runs.reshape(-1, n_features)])
         metric_rows.append({
