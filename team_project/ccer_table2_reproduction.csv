@@ -1,4 +1,4 @@
 method,n_runs,stability_var,robustness_var,runtime_sec_per_instance
-"CCER (Reproduced, authors' setup: RF n_jobs=1, explainer seed=run)",100,7.568904681441836e-33,0.003707490987430502,0.0723
-"CCER (Reproduced, David-style: RF n_jobs=-1, np.random.seed only)",100,1.3366705064653225e-07,0.0037252030987184265,0.079
-CCER (Paper Table 2),100,0.0,0.0021,0.4
+"CCER (Reproduced, authors' setup: RF n_jobs=1, explainer seed=run)",100,7.568904681441836e-33,0.003707490987430502,0.09
+"CCER (Reproduced, David-style: RF n_jobs=-1, np.random.seed only)",100,1.3971700215336846e-07,0.0037291930619446556,0.0984
+CCER (Paper Table 2),100,0.0,0.0021,0.063

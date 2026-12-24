@@ -212,9 +212,10 @@ print(f"Robustness done ({time.perf_counter() - t_start:.1f}s total for Part B)"
 # runtime per instance = mean over all stability + robustness explanation calls
 runtime = {v: float(np.mean(stab_t[v] + rob_t[v])) for v in ["a", "b"]}
 
-# Paper Table 2, CCER row, read from the PDF (arXiv 2308.16245v3, p. 28).
-# The paper writes stability "0", meaning a mean variance below 1e-31 (Sec 5.2).
-PAPER_CCER = {"stability_var": 0.0, "robustness_var": 2.1e-3, "runtime_sec_per_instance": 0.400}
+# Paper Table 2, CCER row, read from the published PDF
+# (Machine Learning (2025) 114:100, doi 10.1007/s10994-024-06642-8, Table 2 on p. 29).
+# The paper writes stability "0", meaning a mean variance below 1e-31 (p. 28).
+PAPER_CCER = {"stability_var": 0.0, "robustness_var": 2.1e-3, "runtime_sec_per_instance": 0.063}
 
 table2_comparison = pd.DataFrame([
     {

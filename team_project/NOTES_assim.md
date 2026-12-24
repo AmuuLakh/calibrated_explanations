@@ -2,9 +2,12 @@
 
 Every number below comes from a script that really ran:
 `team_project/model2_mlp_xai.py`, `team_project/repro_CCER.py`, or a teammate's saved CSV
-(named where used). Paper numbers are read from the PDF:
-arXiv 2308.16245v3 (25 May 2024, 34 pages; published as *Mach Learn* 114, 100 (2025)).
-Page numbers below are from that arXiv PDF.
+(named where used). Paper numbers are read from the **published** PDF, the version sent to the prof:
+Löfström et al., *Calibrated explanations for regression*, Machine Learning (2025) 114:100,
+doi 10.1007/s10994-024-06642-8 (revised 24 Aug 2024, published 21 Feb 2025, 34 pages).
+Page numbers below are from that PDF.
+
+**Warning about versions:** the arXiv preprint (2308.16245v3, 25 May 2024) has *different* Table 2 and Table 3 run times (e.g. CCER 0.400 s instead of 0.063 s, PFCER 0.614 s instead of 0.066 s), and some different stability/robustness values (e.g. PFCER 2.2e-3 / 3.4e-2 instead of 2.7e-3 / 3.5e-2). The CCER stability and robustness (0 and 2.1e-3) are the same in both versions. The Section 4.2 protocol text is the same in both versions. Always quote the published version.
 
 Environment: Windows 11, Python 3.11.9, `calibrated_explanations` 1.1.4.dev0
 (installed from the team fork at commit `be5964f2`, via `team_project/requirements.txt`),
@@ -16,20 +19,20 @@ scikit-learn 1.9.1, shap 0.51.0, lime 0.2.0.1, crepes 0.9.1, numpy 2.4.6.
 
 **What the paper claims for regression**
 
-1. Standard regression (FCER, CCER) gives "fast, reliable, stable, and robust explanations" (abstract; contributions list, p. 3; Section 4.2).
-2. "Reliable" means two things (Section 6): (1) the underlying model's prediction is calibrated, and (2) there is uncertainty quantification: an interval for the prediction *and* for every feature weight.
-3. Probabilistic regression (PFCER, PCCER) gives the probability that the target is below any threshold, using any ordinary regression model. The paper admits that it is less stable and slower than standard regression (Section 5.2, Section 6).
+1. Standard regression (FCER, CCER) gives "fast, reliable, stable, and robust explanations" (abstract, p. 1; contributions list, p. 3; Section 4.2, p. 20). The conclusion (p. 30) says "the proposed solution for standard regression is both fast, stable, and robust", and Section 5.2 (p. 29) says "All setups using Calibrated Explanations is faster than both LIME and SHAP".
+2. "Reliable" means two things (Section 6, p. 30): (1) the underlying model's prediction is calibrated, and (2) there is uncertainty quantification: an interval for the prediction *and* for every feature weight.
+3. Probabilistic regression (PFCER, PCCER) gives the probability that the target is below any threshold, using any ordinary regression model. The paper admits that it "does not share all the benefits seen for standard regression": it is less stable, and slower than standard regression ("Standard explanations are slightly less than twice as fast as probabilistic explanations", p. 29), though still "slightly faster than LIME" (p. 30).
 4. The method is model-agnostic and gives easy-to-read conditional rules (abstract).
 5. Counterfactual (alternative) rules also come with uncertainty quantification (contributions list).
 
-**Paper protocol (Section 4.2, p. 19–20):** California Housing, RandomForestRegressor, target normalised to [0, 1], 500 calibration instances, 10 fixed test instances, 100 repetitions.
+**Paper protocol (Section 4.2, p. 20–21):** California Housing, RandomForestRegressor, target normalised to [0, 1], 500 calibration instances, 10 fixed test instances, 100 repetitions.
 - Stability: same model, 100 runs with the iteration counter as random seed.
 - Robustness: new train/calibration split and new model in each run.
 - Metric: for each test instance take the "top feature" (the mode over runs of the feature with the largest |weight|), compute the variance of its weight over the runs, then average over the instances.
 - Runtime: seconds per instance, explanation call only.
 
 **What we expected**
-- The paper says (Section 5.2, p. 27) that the standard-regression stability is "0 (i.e., less than 1e−31)". So we expected CCER stability ≈ 0, robustness of the same order as the paper's 2.1e-3, and a runtime similar to the paper's 0.400 s per instance (it depends on the hardware).
+- The paper says (Section 5.2, p. 28) that the standard-regression stability is "0 (i.e., less than 1e−31)". So we expected CCER stability ≈ 0, robustness of the same order as the paper's 2.1e-3, and a runtime similar to the paper's 0.063 s per instance (Table 2, p. 29; it depends on the hardware).
 - On our insurance dataset we expected the neural network to be about as accurate as the Random Forest, or slightly worse. We also expected CE, SHAP and LIME to agree on the main features (smoker, age, BMI), because these clearly drive insurance charges.
 
 ---
@@ -70,7 +73,7 @@ Result: on this dataset the neural network is slightly *better* than the Random 
    - `Regression_Analysis.ipynb` (computes the metric)
    - result pickles
 
-   We read them with `git show 7fa33bf0:<path>`.
+   We read them with `git show 7fa33bf0:<path>`. A teammate has since copied them, together with the authors' `housing.csv` and result pickles, into `team_project/reproduction/`.
 
 2. **Counterfactual → alternatives renaming.** CHANGELOG v0.5.0 (lines 1941–1943):
    - `CounterfactualExplanation` was renamed `AlternativeExplanation`.
@@ -80,7 +83,7 @@ Result: on this dataset the neural network is slightly *better* than the Random 
 
 3. **`random_state` → `seed`.** v0.4.0 took `CalibratedExplainer(..., random_state=i)`. Commit `e2be4aa7` (2024-09-28, "refactor: nomenclature update") renamed it to `seed`. Today, passing `random_state=` raises `ConfigurationError: ... unknown keyword arguments: ['random_state']`. This comes from fail-fast keyword checking (CHANGELOG line 875, ADR-038).
 
-4. **A seed bug in v0.4.0.** `core.py` in v0.4.0 has `np.random.seed = self.random_state` (line 993). This *assigns* an int to `np.random.seed` instead of calling it, so the global NumPy seed was never set. The authors' robustness loop has the same mistake (`np.random.seed = i`). It was fixed in v0.5.0 (CHANGELOG line 1986: "Fixed incorrect use of `np.random.seed`"). The paper (p. 19) says the seed is used "to initialize the numpy.random.seed() and by the discretizers". Because of the bug, only the discretizer part was really seeded in v0.4.0.
+4. **A seed bug in v0.4.0.** `core.py` in v0.4.0 has `np.random.seed = self.random_state` (line 993). This *assigns* an int to `np.random.seed` instead of calling it, so the global NumPy seed was never set. The authors' robustness loop has the same mistake (`np.random.seed = i`). It was fixed in v0.5.0 (CHANGELOG line 1986: "Fixed incorrect use of `np.random.seed`"). The paper (p. 20–21) says the seed is used "to initialize the numpy.random.seed() and by the discretizers". Because of the bug, only the discretizer part was really seeded in v0.4.0.
 
 5. **Since commit `a505818f` (2025-08-20) the explainer no longer touches the global NumPy random state.** It replaced `np.random.seed(self.seed)` with a private `np.random.default_rng(self.seed)`. Today all of CE's randomness comes from the explainer's own `seed` argument (default 42, `core/calibrated_explainer.py` line 396):
    - CPS fit (`calibration/interval_regressor.py` lines 85/88)
@@ -89,14 +92,14 @@ Result: on this dataset the neural network is slightly *better* than the Random 
 
    So calling `np.random.seed(run)` before creating the explainer has no effect on CE.
 
-6. **Paper text and authors' code disagree on the robustness seed.** The paper (p. 20) says that for robustness "the random seed was set to 42 in all experiments". The authors' script uses `random_state=i` in the robustness loop. For CCER it makes no difference (see 7), but we report both variants.
+6. **Paper text and authors' code disagree on the robustness seed.** The paper (p. 21) says that for robustness "the random seed was set to 42 in all experiments". The authors' script uses `random_state=i` in the robustness loop. For CCER it makes no difference (see 7), but we report both variants.
 
-7. **Why David's PFCER stability is ~1.8e-32 instead of 2.2e-3, and what CCER shows.** Proven by small test scripts (run locally, not committed), on a fixed Random Forest and the fixed calibration set:
-   - **PFCER:** with the same explainer seed, repeated calls give *exactly* identical weights (max difference 0). With `seed=0..3` the weights change by up to 0.16. `repro_PFCER.py` only calls `np.random.seed(run)` and never passes `seed=run`, so the explainer seed stays 42 in all 100 runs. The 100 explanations are identical, and 1.8e-32 is just floating-point rounding of a variance of identical numbers. **Cause proven** (by experiment + code line 382 above). The paper varied the seed in each run (Section 4.2) and got a non-zero 2.2e-3.
-   - **CCER (and FCER):** with a single-threaded model (`n_jobs=1`), the weights are *exactly identical* for every seed (max difference 0 for `seed=0..3`). CCER does not use the seed at all here, so its true stability is 0. This **matches the paper**, which reports 0 ("less than 1e−31", p. 27).
+7. **Why David's PFCER stability is ~1.8e-32 instead of 2.7e-3, and what CCER shows.** Proven by small test scripts (run locally, not committed), on a fixed Random Forest and the fixed calibration set:
+   - **PFCER:** with the same explainer seed, repeated calls give *exactly* identical weights (max difference 0). With `seed=0..3` the weights change by up to 0.16. `repro_PFCER.py` only calls `np.random.seed(run)` and never passes `seed=run`, so the explainer seed stays 42 in all 100 runs. The 100 explanations are identical, and 1.8e-32 is just floating-point rounding of a variance of identical numbers. **Cause proven** (by experiment + code line 382 above). The paper varied the seed in each run (Section 4.2) and got a non-zero 2.7e-3 (Table 2, p. 29).
+   - **CCER (and FCER):** with a single-threaded model (`n_jobs=1`), the weights are *exactly identical* for every seed (max difference 0 for `seed=0..3`). CCER does not use the seed at all here, so its true stability is 0. This **matches the paper**, which reports 0 ("less than 1e−31", p. 28).
    - **A side effect we found:** with `RandomForestRegressor(n_jobs=-1)`, `model.predict` is **not bit-for-bit repeatable** (we checked: two calls on the same data give arrays that are not equal). The parallel sum over trees changes rounding at about 1e-16, and this can flip which bin or rule a value falls into. In CCER this created weight differences of up to 2.6e-2 between identical runs, and a "stability" of about 1.5e-7 instead of 0. The authors' script used the default `n_jobs` (single-threaded), so our main CCER row predicts with `n_jobs=1`.
 
-8. **Mistake in David's PFCER comparison row.** `pfcer_table2_reproduction.csv` lists the paper's PFCER as stability 0.0027, robustness 0.035, runtime 0.066. Table 2 in the PDF (p. 28) says PFCER = **2.2e-3 / 3.4e-2 / 0.614**. 2.7e-3 is the PCCER stability, and 0.066 looks like a typo of 0.614. Not edited by me (it's David's file): to fix.
+8. **Two versions of the paper with different tables.** The arXiv preprint (v3) and the published Springer version give different Table 2/3 values (see the warning at the top). At first we read the arXiv version by mistake and wrongly thought David's PFCER paper row was a typo. Checked against the published PDF (Table 2, p. 29), David's row (2.7e-3 / 3.5e-2 / 0.066) **is correct**. Lesson: everyone must cite the published version.
 
 9. **Dataset difference.** The authors read `data/reg/housing.csv` (the Kaggle version, with the categorical `ocean_proximity` column, 9 features). We and David use `sklearn.datasets.fetch_california_housing` (8 numeric features). This can change the exact numbers.
 
@@ -119,9 +122,9 @@ We use `explore_alternatives(x)` with **no threshold** (a threshold would make i
 
 | seed | runtime / instance (s) | mean abs weight | rules / instance (min–max) | 90% interval coverage |
 |---|---|---|---|---|
-| 0 | 0.0215 | 0.0554 | 11.30 (9–14) | 0.92 |
-| 1 | 0.0155 | 0.0505 | 13.88 (11–16) | 0.90 |
-| 2 | 0.0175 | 0.0502 | 13.84 (8–16) | 0.92 |
+| 0 | 0.0416 | 0.0554 | 11.30 (9–14) | 0.92 |
+| 1 | 0.0681 | 0.0505 | 13.88 (11–16) | 0.90 |
+| 2 | 0.0685 | 0.0502 | 13.84 (8–16) | 0.92 |
 
 The calibrated 90% intervals covered 90–92% of the true test values, which is what calibration promises.
 
@@ -129,17 +132,17 @@ The calibrated 90% intervals covered 90–92% of the true test values, which is 
 
 | | Stability | Robustness | Runtime (s / instance) |
 |---|---|---|---|
-| Paper Table 2, CCER (p. 28) | 0 | 2.1e-3 | 0.400 |
-| Ours, authors' setup (RF predicts with `n_jobs=1`, explainer `seed=run`) | 7.6e-33 (weights identical in all 100 runs) | 3.71e-3 | 0.0723 |
-| Ours, David-style (RF `n_jobs=-1`, `np.random.seed(run)` only) | 1.34e-7 | 3.73e-3 | 0.0790 |
+| Paper Table 2, CCER (published, p. 29) | 0 | 2.1e-3 | 0.063 |
+| Ours, authors' setup (RF predicts with `n_jobs=1`, explainer `seed=run`) | 7.6e-33 (weights identical in all 100 runs) | 3.71e-3 | 0.0900 |
+| Ours, David-style (RF `n_jobs=-1`, `np.random.seed(run)` only) | 1.40e-7 | 3.73e-3 | 0.0984 |
 
 - **Stability: reproduced.** In the authors' setup, all 100 runs gave exactly the same weights (largest difference 0). The 7.6e-33 is only rounding in `np.var`, which is below the paper's "0 = less than 1e−31". The David-style value (1.3e-7) comes only from the non-repeatable parallel Random Forest predictions (Section 8, point 7), not from CE.
 - **Robustness: same order of magnitude, but about 1.8× higher** than the paper (3.7e-3 vs 2.1e-3). This is a documented mismatch. Possible reasons (hypotheses, not proven):
   - a different dataset version (sklearn's 8 numeric features vs the authors' `housing.csv` with `ocean_proximity`)
-  - 5+ years of library changes (discretizer and CPS code were refactored)
+  - about two years of library changes since v0.4.0 (Aug 2024 → our 1.1.4.dev0); the discretizer and CPS code were refactored
   - different train/calibration draws
-- **Runtime: about 5.5× faster** than the paper (0.072 vs 0.400 s per instance). Runtime depends on hardware and library version. We did not prove which one causes the difference (hypothesis: newer CPU + newer scikit-learn/numpy/crepes). It also varied between our own runs: the 10-run trial measured 0.169 s per instance on the same laptop. So treat runtime as "same order or faster", not an exact number.
-- The full 100-run Part B took 495.5 s (8.3 min) on our laptop.
+- **Runtime: same order as the paper, a bit slower** (0.090 vs 0.063 s per instance in the run saved in the CSV, about 1.4×). Runtime is very sensitive to the machine and its load: on the same laptop, an earlier full 100-run gave 0.072 s per instance and the 10-run trial gave 0.169 s. So we can say "same order of magnitude (hundredths of a second per instance)", not an exact match.
+- The full 100-run Part B took 839.0 s (14 min) in the saved run (495.5 s in an earlier run on the same laptop).
 
 ### Model 2 (insurance data, first 50 test rows)
 
@@ -198,7 +201,7 @@ Global importance = mean |weight| over the 50 rows:
 6. **Did CCER reproduce?**
    - Stability: yes, exactly 0, as in the paper.
    - Robustness: same order (3.7e-3 vs 2.1e-3), about 1.8× higher. This is documented, with hypotheses.
-   - Runtime: faster (0.072 vs 0.400 s per instance), and it depends on the hardware.
+   - Runtime: same order, a bit slower (0.090 vs 0.063 s per instance), and it depends on the machine (0.072–0.169 s in our own runs).
 
 7. **Why is CCER stability exactly 0?** For standard regression, CE is deterministic given the model and calibration set: the discretizer is a decision tree on the calibration data, and the seed doesn't change the weights. The paper itself reports 0. The only non-zero values we saw came from floating-point noise in a parallel Random Forest.
 
@@ -209,4 +212,4 @@ Global importance = mean |weight| over the 50 rows:
 10. **What does PCCER/PFCER add, and what is the "threshold"?**
     - With `threshold=t`, CE explains the probability P(y ≤ t) instead of the value itself.
     - It splits the calibration set in two: one half for the CPS, the other for Venn-Abers calibration of the probabilities.
-    - This is why it depends on the random seed and is less stable (paper: 2.2e-3 for PFCER).
+    - This is why it depends on the random seed and is less stable (paper: 2.7e-3 for PFCER).
