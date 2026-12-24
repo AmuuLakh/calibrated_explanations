@@ -1,0 +1,4 @@
+model,method,rmse,r2,runtime_sec
+RandomForest,CE,4836.78,0.8492,0.56
+RandomForest,SHAP,4836.78,0.8492,1.03
+RandomForest,LIME,4836.78,0.8492,4.61

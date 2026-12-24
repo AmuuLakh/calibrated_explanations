@@ -374,3 +374,8 @@ exclude = [
 [tool.codespell]
 skip = "docs/_build,docs_old/_build,build,dist,tests/benchmarks,notebooks"
 ignore-words-list = "dataframe,nd,nknown"
+
+[tool.uv.workspace]
+members = [
+    "team_project",
+]

@@ -1,0 +1,4 @@
+seed,threshold,n_cal,n_explained,runtime_sec,runtime_per_instance_sec,mean_abs_weight,std_abs_weight,mean_P_y_le_t,empirical_y_le_t,brier_score,va_bounds_valid
+0,0.5,500,50,0.368,0.0074,0.1304,0.0633,0.8231,0.88,0.0365,True
+1,0.5,500,50,0.393,0.0079,0.1417,0.0757,0.7312,0.8,0.043,True
+2,0.5,500,50,0.38,0.0076,0.1303,0.0471,0.7536,0.8,0.0596,True

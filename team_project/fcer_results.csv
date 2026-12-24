@@ -1,0 +1,4 @@
+seed,n_explained,runtime_sec,mean_abs_weight,std_abs_weight
+0,50,1.32,0.4512,0.1003
+1,50,0.97,0.4474,0.0995
+2,50,0.82,0.4614,0.1004
