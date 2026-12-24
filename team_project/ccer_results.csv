@@ -1,0 +1,4 @@
+seed,n_cal,n_explained,runtime_sec,runtime_per_instance_sec,mean_abs_weight,std_abs_weight,mean_rules_per_instance,min_rules,max_rules,interval_coverage_90
+0,500,50,1.073,0.0215,0.0554,0.0219,11.3,9,14,0.92
+1,500,50,0.775,0.0155,0.0505,0.0184,13.88,11,16,0.9
+2,500,50,0.874,0.0175,0.0502,0.0189,13.84,8,16,0.92
