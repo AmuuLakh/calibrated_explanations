@@ -1,0 +1,6 @@
+method,normalization,n_runs,stability_var,robustness_var,runtime_sec_per_instance,overhead_vs_none,paper_stability_var,paper_robustness_var,paper_runtime_sec_per_instance,paper_overhead_vs_none
+PCCER,None,100,0.0021979090760705145,0.01213460616661299,0.0328,1.0,0.0026,0.012,0.094,1.0
+PCCER,Distance,100,0.00197137068224779,0.011012358433126904,0.0317,0.97,,,0.178,1.89
+PCCER,Standard Deviation,100,0.0020421889500845695,0.01403271546114775,0.0322,0.98,,,0.255,2.71
+PCCER,Absolute Error,100,0.0025725391133754527,0.01492631755868303,0.0318,0.97,,,0.322,3.43
+PCCER,Variance,100,0.002773670397180681,0.008865939391058697,0.0308,0.94,,,0.396,4.21

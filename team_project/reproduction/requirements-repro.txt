@@ -1,0 +1,9 @@
+# Environment tested for the reproduction (Python 3.12)
+# The paper cites v0.4.0, but the authors' published script needs >= 0.5 (explore_alternatives)
+calibrated-explanations==0.5.1
+numpy==1.26.4
+crepes==0.9.1
+shap==0.49.1
+lime==0.2.0.1
+pandas==3.0.6
+scikit-learn==1.10.0
