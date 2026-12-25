@@ -230,22 +230,38 @@ run_global_baselines(
 )
 
 # =====================================================================
-# Model 2 (MLP Regressor) — uncomment once Assim pushes his exact setup
+# Model 2 (MLP Regressor) - exact same setup as model2_mlp_xai.py
 # =====================================================================
-# from sklearn.pipeline import make_pipeline
-# from sklearn.preprocessing import StandardScaler
-# from sklearn.neural_network import MLPRegressor
-#
-# model2 = make_pipeline(
-#     StandardScaler(),
-#     MLPRegressor(hidden_layer_sizes=(128, 64), max_iter=500, random_state=42)
-# )
-# model2.fit(X_train, y_train)
-# run_global_baselines(
-#     model=model2,
-#     model_tag="model2",
-#     model_label="MLPRegressor",
-#     X_eval=X_test,
-#     y_eval=y_test,
-#     top_k_pdp=4,
-# )
+import joblib
+from sklearn.compose import TransformedTargetRegressor
+from sklearn.neural_network import MLPRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+model2_path = os.path.join(OUTPUT_DIR, "model2_model.joblib")
+if os.path.exists(model2_path):
+    model2 = joblib.load(model2_path)
+    print(f"\nLoaded Model 2 from {model2_path}")
+else:
+    model2 = TransformedTargetRegressor(
+        regressor=make_pipeline(
+            StandardScaler(),
+            MLPRegressor(
+                hidden_layer_sizes=(128, 64),
+                max_iter=500,
+                early_stopping=True,
+                random_state=42,
+            ),
+        ),
+        transformer=StandardScaler(),
+    )
+    model2.fit(X_train, y_train)
+
+run_global_baselines(
+    model=model2,
+    model_tag="model2",
+    model_label="MLPRegressor",
+    X_eval=X_test,
+    y_eval=y_test,
+    top_k_pdp=4,
+)
